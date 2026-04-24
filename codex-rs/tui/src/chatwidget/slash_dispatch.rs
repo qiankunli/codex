@@ -75,6 +75,38 @@ impl ChatWidget {
         }
     }
 
+    fn open_current_model_reasoning_popup(&mut self) {
+        if !self.is_session_configured() {
+            self.add_info_message(
+                "Reasoning effort selection is disabled until startup completes.".to_string(),
+                /*hint*/ None,
+            );
+            return;
+        }
+
+        let current_model = self.current_model().to_string();
+        let presets = match self.model_catalog.try_list_models() {
+            Ok(models) => models,
+            Err(_) => {
+                self.add_info_message(
+                    "Models are being updated; please try /effort again in a moment.".to_string(),
+                    /*hint*/ None,
+                );
+                return;
+            }
+        };
+
+        match presets
+            .into_iter()
+            .find(|preset| preset.model == current_model)
+        {
+            Some(preset) => self.open_reasoning_popup(preset),
+            None => self.add_error_message(format!(
+                "Current model ({current_model}) is not available in the model catalog. Try /model to pick a different model."
+            )),
+        }
+    }
+
     fn request_side_conversation(
         &mut self,
         parent_thread_id: ThreadId,
@@ -170,6 +202,9 @@ impl ChatWidget {
             }
             SlashCommand::Model => {
                 self.open_model_popup();
+            }
+            SlashCommand::Effort => {
+                self.open_current_model_reasoning_popup();
             }
             SlashCommand::Fast => {
                 let next_tier = if matches!(self.current_service_tier(), Some(ServiceTier::Fast)) {
@@ -741,6 +776,7 @@ impl ChatWidget {
             | SlashCommand::Compact
             | SlashCommand::Review
             | SlashCommand::Model
+            | SlashCommand::Effort
             | SlashCommand::Realtime
             | SlashCommand::Settings
             | SlashCommand::Personality
